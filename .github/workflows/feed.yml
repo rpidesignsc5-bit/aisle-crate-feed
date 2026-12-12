@@ -1,0 +1,41 @@
+name: Refresh Aisle & Crate feed
+
+on:
+  schedule:
+    - cron: "23 9,21 * * *"   # about 4:23am and 4:23pm Eastern
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: feed
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build feed from aisleandcrate.com
+        run: |
+          python3 build_feed.py aisle-crate-openai-feed.jsonl | tee build.log
+          rows=$(grep -o 'rows=[0-9]*' build.log | cut -d= -f2)
+          if [ "${rows:-0}" -lt 1000 ]; then
+            echo "Only ${rows:-0} rows, keeping the old feed"
+            exit 1
+          fi
+          gzip -9 -n -f aisle-crate-openai-feed.jsonl
+
+      - name: Publish to the feed branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && mv aisle-crate-openai-feed.jsonl.gz out/
+          cd out
+          git init -q -b feed
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add aisle-crate-openai-feed.jsonl.gz
+          git commit -qm "Feed refresh $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" feed
