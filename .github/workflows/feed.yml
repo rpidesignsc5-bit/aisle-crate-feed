@@ -2,7 +2,7 @@ name: Refresh Aisle & Crate feed
 
 on:
   schedule:
-    - cron: "23 9,21 * * *"   # about 4:23am and 4:23pm Eastern
+    - cron: "23 */3 * * *"   # every 3 hours, since GitHub sometimes skips scheduled runs
   workflow_dispatch:
 
 permissions:
