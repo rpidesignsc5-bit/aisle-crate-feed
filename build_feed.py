@@ -5,14 +5,22 @@ BASE = "https://aisleandcrate.com"
 OUT = sys.argv[1] if len(sys.argv) > 1 else "aisle-crate-openai-feed.jsonl"
 
 def fetch(page):
-    req = urllib.request.Request(f"{BASE}/products.json?limit=250&page={page}", headers={"User-Agent": "AisleCrateFeed/1.0"})
-    for i in range(4):
+    url = f"{BASE}/products.json?limit=250&page={page}"
+    req = urllib.request.Request(url, headers={"User-Agent": "AisleCrateFeed/1.0"})
+    last = None
+    for i in range(8):
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=90) as r:
                 return json.load(r)["products"]
         except Exception as e:
-            time.sleep(5 * (i + 1))
-    raise SystemExit(f"failed page {page}")
+            last = e
+            wait = min(15 * (i + 1), 90)
+            hdrs = getattr(e, "headers", None)
+            ra = hdrs.get("Retry-After") if hdrs else None
+            if ra and ra.isdigit(): wait = max(wait, int(ra))
+            print(f"page {page} try {i+1}/8 failed: {e!r}; retrying in {wait}s", flush=True)
+            time.sleep(wait)
+    raise SystemExit(f"failed page {page}: {last!r}")
 
 def text(h):
     h = re.sub(r"(?is)<(script|style|iframe)[^>]*>.*?</\1>", " ", h or "")
@@ -76,6 +84,7 @@ while True:
                 if "size" in vd: row["size"] = vd["size"]
             rows.append(row)
     page += 1
+    time.sleep(0.5)
 with open(OUT, "w") as f:
     for r in rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
 print(f"rows={len(rows)} products_pages={page-1} skipped_products={skipped} out={OUT}")
