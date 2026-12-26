@@ -32,10 +32,11 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           mkdir out && mv aisle-crate-openai-feed.jsonl.gz out/
+          (gunzip -c out/aisle-crate-openai-feed.jsonl.gz > x.jsonl && python3 build_x_feed.py x.jsonl out) || rm -f out/aac-x-feed-*.csv
           cd out
           git init -q -b feed
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add aisle-crate-openai-feed.jsonl.gz
+          git add .
           git commit -qm "Feed refresh $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" feed
